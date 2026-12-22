@@ -20,6 +20,7 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.request
 
 REPO = os.environ.get("LINKS_REPO", "klbha779-source/memyre")
 BRANCH = os.environ.get("LINKS_BRANCH", "links")
@@ -130,10 +131,20 @@ def main():
     run(["git", "-c", "user.name=openhands", "-c", "user.email=openhands@all-hands.dev",
          "commit", "-qm", "publish: " + a.slug], cwd=repo, check=False)
     run(["git", "push", "-q", "origin", BRANCH], cwd=repo)
+    sha = run(["git", "rev-parse", "--short", "HEAD"], cwd=repo).stdout.strip()
 
-    print(CDN + "catalog.pdf")
+    paths = ["catalog.pdf"] + ["p/%s/%s" % (a.slug, f) for f in files]
+    for pth in paths:
+        try:
+            urllib.request.urlopen("https://purge.jsdelivr.net/gh/%s@%s/%s" % (REPO, BRANCH, pth), timeout=15).read()
+        except Exception:
+            pass
+
+    print("(دائم/مثبّت) " + CDN.replace("@" + BRANCH, "@" + sha) + "catalog.pdf")
+    print("(آخر إصدار) " + CDN + "catalog.pdf")
     for f in files:
-        print(CDN + "p/%s/%s" % (a.slug, f))
+        print("  %s\n  %s" % (CDN + "p/%s/%s" % (a.slug, f),
+                               CDN.replace("@" + BRANCH, "@" + sha) + "p/%s/%s" % (a.slug, f)))
 
 
 if __name__ == "__main__":
